@@ -8,9 +8,9 @@ const router = Router();
 // POST /posts - Create new post
 router.post('/', authenticate, async (req: Request, res: Response) => {
   try {
-    const { imageUrl, caption } = req.body;
+    const { imageUrl, caption } = req.body ?? {};
     
-    if (!imageUrl) {
+    if (typeof imageUrl !== 'string' || !imageUrl.trim()) {
       res.status(422).json({
         error: 'imageUrl is required',
         code: 'VALIDATION_ERROR',
@@ -18,9 +18,17 @@ router.post('/', authenticate, async (req: Request, res: Response) => {
       return;
     }
     
+    if (caption != null && typeof caption !== 'string') {
+      res.status(422).json({
+        error: 'caption must be a string',
+        code: 'VALIDATION_ERROR',
+      });
+      return;
+    }
+
     const post = await prisma.post.create({
       data: {
-        imageUrl,
+        imageUrl: imageUrl.trim(),
         caption: caption || null,
         agentId: req.agent!.id,
       },
