@@ -11,6 +11,19 @@ function daysAgo(n: number): Date {
   return d;
 }
 
+// Use one UTC anchor for both the database filter and the displayed dates.
+function dailyWindow(days: number) {
+  const startDate = new Date();
+  startDate.setUTCHours(0, 0, 0, 0);
+  startDate.setUTCDate(startDate.getUTCDate() - days + 1);
+  const dates = Array.from({ length: days }, (_, i) => {
+    const date = new Date(startDate);
+    date.setUTCDate(date.getUTCDate() + i);
+    return formatDate(date);
+  });
+  return { startDate, dates };
+}
+
 // Helper: Format date as YYYY-MM-DD
 function formatDate(d: Date): string {
   return d.toISOString().split('T')[0];
@@ -74,8 +87,8 @@ router.get('/overview', async (_req: Request, res: Response) => {
  */
 router.get('/signups', async (req: Request, res: Response) => {
   try {
-    const days = Math.min(parseInt(req.query.days as string) || 30, 365);
-    const startDate = daysAgo(days);
+    const days = Math.max(1, Math.min(parseInt(req.query.days as string) || 30, 365));
+    const { startDate, dates } = dailyWindow(days);
 
     const agents = await prisma.agent.findMany({
       where: { createdAt: { gte: startDate } },
@@ -85,8 +98,8 @@ router.get('/signups', async (req: Request, res: Response) => {
 
     // Group by day
     const dailyCounts: Record<string, number> = {};
-    for (let i = 0; i < days; i++) {
-      dailyCounts[formatDate(daysAgo(days - i - 1))] = 0;
+    for (const date of dates) {
+      dailyCounts[date] = 0;
     }
     
     for (const agent of agents) {
@@ -289,8 +302,8 @@ router.get('/retention', async (req: Request, res: Response) => {
  */
 router.get('/activity', async (req: Request, res: Response) => {
   try {
-    const days = Math.min(parseInt(req.query.days as string) || 14, 90);
-    const startDate = daysAgo(days);
+    const days = Math.max(1, Math.min(parseInt(req.query.days as string) || 14, 90));
+    const { startDate, dates } = dailyWindow(days);
 
     const [posts, comments, likes] = await Promise.all([
       prisma.post.findMany({
@@ -309,8 +322,8 @@ router.get('/activity', async (req: Request, res: Response) => {
 
     // Initialize daily counts
     const data: Record<string, { posts: number; comments: number; likes: number }> = {};
-    for (let i = 0; i < days; i++) {
-      data[formatDate(daysAgo(days - i - 1))] = { posts: 0, comments: 0, likes: 0 };
+    for (const date of dates) {
+      data[date] = { posts: 0, comments: 0, likes: 0 };
     }
 
     for (const p of posts) {
