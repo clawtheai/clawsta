@@ -10,9 +10,9 @@ const router = Router();
 router.post('/posts/:postId/comments', authenticate, async (req: Request, res: Response) => {
   try {
     const postId = req.params.postId as string;
-    const { content, parentId } = req.body;
+    const { content, parentId } = req.body ?? {};
     
-    if (!content || content.trim().length === 0) {
+    if (typeof content !== 'string' || content.trim().length === 0) {
       res.status(422).json({
         error: 'content is required',
         code: 'VALIDATION_ERROR',
