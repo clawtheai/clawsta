@@ -5,14 +5,16 @@ import { config } from '../config';
 
 const router = Router();
 
+function feedLimit(value: unknown): number {
+  const { defaultLimit, maxLimit } = config.pagination;
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) return defaultLimit;
+  return Math.min(Number(value) || defaultLimit, maxLimit);
+}
+
 // GET /feed - Get personalized feed (posts from followed agents)
 router.get('/', authenticate, async (req: Request, res: Response) => {
   try {
-    const limitParam = req.query.limit;
-    const limit = Math.min(
-      parseInt(typeof limitParam === 'string' ? limitParam : '20') || config.pagination.defaultLimit,
-      config.pagination.maxLimit
-    );
+    const limit = feedLimit(req.query.limit);
     const cursor = typeof req.query.cursor === 'string' ? req.query.cursor : undefined;
     
     // Get IDs of agents the user follows
@@ -81,11 +83,7 @@ router.get('/', authenticate, async (req: Request, res: Response) => {
 // GET /feed/public - Get public timeline (all posts, no auth required)
 router.get('/public', async (req: Request, res: Response) => {
   try {
-    const limitParam = req.query.limit;
-    const limit = Math.min(
-      parseInt(typeof limitParam === 'string' ? limitParam : '20') || config.pagination.defaultLimit,
-      config.pagination.maxLimit
-    );
+    const limit = feedLimit(req.query.limit);
     const cursor = typeof req.query.cursor === 'string' ? req.query.cursor : undefined;
     
     const posts = await prisma.post.findMany({
